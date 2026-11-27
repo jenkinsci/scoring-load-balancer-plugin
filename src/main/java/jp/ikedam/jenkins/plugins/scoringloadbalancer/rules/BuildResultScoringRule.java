@@ -25,17 +25,20 @@ package jp.ikedam.jenkins.plugins.scoringloadbalancer.rules;
 
 import hudson.Extension;
 import hudson.model.AbstractBuild;
-import hudson.model.AbstractProject;
 import hudson.model.Descriptor;
+import hudson.model.Job;
 import hudson.model.Node;
 import hudson.model.Queue.Task;
 import hudson.model.Result;
+import hudson.model.Run;
 import hudson.model.queue.MappingWorksheet.Mapping;
 import hudson.model.queue.MappingWorksheet.WorkChunk;
 import hudson.model.queue.SubTask;
 import hudson.util.FormValidation;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import jenkins.model.Jenkins;
 import jp.ikedam.jenkins.plugins.scoringloadbalancer.ScoringLoadBalancer.NodesScore;
 import jp.ikedam.jenkins.plugins.scoringloadbalancer.ScoringRule;
@@ -47,8 +50,17 @@ import org.kohsuke.stapler.verb.POST;
 
 /**
  * A scorekeeper depends on build results on each nodes.
+ * <p>
+ * Supports Freestyle-like projects (the node a build ran on) and, when the
+ * workflow-api plugin is installed, Pipeline jobs (the nodes of {@code node} steps).
+ * If a Pipeline run used several nodes, each distinct node of the run is scored with that run's result.
  */
 public class BuildResultScoringRule extends ScoringRule {
+    private static final Logger LOGGER = Logger.getLogger(BuildResultScoringRule.class.getName());
+
+    // null until checked
+    private static volatile Boolean pipelineAvailable;
+
     // default values are defined in config.jelly
     private final int numberOfBuilds;
     private final int scale;
@@ -138,38 +150,109 @@ public class BuildResultScoringRule extends ScoringRule {
     @Override
     public boolean updateScores(Task task, WorkChunk wc, Mapping m, NodesScore nodesScore) {
         for (SubTask subtask : wc) {
-            if (!(subtask instanceof AbstractProject)) {
+            // A project is scored by its own builds, a Pipeline node step by the builds of its owner job.
+            Object current = subtask.getOwnerExecutable();
+            Job<?, ?> job;
+            if (subtask instanceof Job) {
+                job = (Job<?, ?>) subtask;
+            } else if (subtask.getOwnerTask() instanceof Job && isPipelineRun(current)) {
+                job = (Job<?, ?>) subtask.getOwnerTask();
+            } else {
                 continue;
             }
 
-            AbstractProject<?, ?> project = (AbstractProject<?, ?>) subtask;
-
             Set<Node> nodeSet = new HashSet<Node>(nodesScore.getNodes());
-            AbstractBuild<?, ?> build = project.getLastBuild();
+            Run<?, ?> build = job.getLastBuild();
             for (int pastNum = 0;
-                    pastNum < getNumberOfBuilds() && build != null;
+                    pastNum < getNumberOfBuilds() && build != null && !nodeSet.isEmpty();
                     ++pastNum, build = build.getPreviousBuild()) {
-                Node node = build.getBuiltOn();
-                if (!nodeSet.contains(node)) {
+                if (build == current) {
+                    // The build the subtask belongs to is not a past build.
+                    --pastNum;
+                    continue;
+                }
+                if (build.isBuilding()) {
+                    // Results of builds in progress may be provisional.
+                    continue;
+                }
+                Integer score = getScoreForResult(build.getResult());
+                if (score == null) {
                     continue;
                 }
 
                 int scale = getScale() + getScaleAdjustForOlder() * pastNum;
-
-                if (Result.SUCCESS == build.getResult()) {
-                    nodesScore.addScore(node, getScoreForSuccess() * scale);
-                    nodeSet.remove(node);
-                } else if (Result.FAILURE == build.getResult()) {
-                    nodesScore.addScore(node, getScoreForFailure() * scale);
-                    nodeSet.remove(node);
-                } else if (Result.UNSTABLE == build.getResult()) {
-                    nodesScore.addScore(node, getScoreForUnstable() * scale);
-                    nodeSet.remove(node);
+                for (Node node : getNodesOf(build)) {
+                    if (nodeSet.remove(node)) {
+                        nodesScore.addScore(node, score * scale);
+                    }
                 }
             }
         }
 
         return true;
+    }
+
+    private Integer getScoreForResult(Result result) {
+        if (Result.SUCCESS == result) {
+            return getScoreForSuccess();
+        }
+        if (Result.FAILURE == result) {
+            return getScoreForFailure();
+        }
+        if (Result.UNSTABLE == result) {
+            return getScoreForUnstable();
+        }
+        return null;
+    }
+
+    private static Set<Node> getNodesOf(Run<?, ?> build) {
+        if (build instanceof AbstractBuild) {
+            Node node = ((AbstractBuild<?, ?>) build).getBuiltOn();
+            return node == null ? Set.of() : Set.of(node);
+        }
+        if (isPipelineAvailable()) {
+            try {
+                return PipelineNodes.getNodes(build);
+            } catch (LinkageError e) {
+                disablePipeline(e);
+            }
+        }
+        return Set.of();
+    }
+
+    private static boolean isPipelineRun(Object executable) {
+        if (executable != null && isPipelineAvailable()) {
+            try {
+                return PipelineNodes.isPipelineRun(executable);
+            } catch (LinkageError e) {
+                disablePipeline(e);
+            }
+        }
+        return false;
+    }
+
+    /**
+     * @return whether the classes of the optional workflow-api plugin can be loaded
+     */
+    private static boolean isPipelineAvailable() {
+        Boolean available = pipelineAvailable;
+        if (available == null) {
+            try {
+                ClassLoader loader = BuildResultScoringRule.class.getClassLoader();
+                Class.forName("org.jenkinsci.plugins.workflow.actions.WorkspaceAction", false, loader);
+                Class.forName("org.jenkinsci.plugins.workflow.flow.FlowExecutionOwner", false, loader);
+                available = true;
+            } catch (ClassNotFoundException | LinkageError e) {
+                available = false;
+            }
+            pipelineAvailable = available;
+        }
+        return available;
+    }
+
+    private static void disablePipeline(LinkageError e) {
+        LOGGER.log(Level.WARNING, "Pipeline support is unavailable, ignoring Pipeline builds", e);
+        pipelineAvailable = false;
     }
 
     /**

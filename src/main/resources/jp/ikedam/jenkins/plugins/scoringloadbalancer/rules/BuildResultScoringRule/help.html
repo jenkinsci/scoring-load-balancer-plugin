@@ -4,6 +4,11 @@ Calculates a score of a node depending on the result of the last build
 at which the target project ran on that node.
 </p>
 <p>
+Pipeline jobs are supported when the Pipeline: API plugin is installed.
+The nodes on which a build allocated a workspace with the <code>node</code> step are used.
+If a build used several nodes, each distinct node is scored with the result of that build.
+</p>
+<p>
 The score for the node is calculated by multiplying scale and result score.
 See followings for details.
 </p>
