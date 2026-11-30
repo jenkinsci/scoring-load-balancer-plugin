@@ -139,7 +139,7 @@ public class BuildResultScoringRule extends ScoringRule {
     public boolean updateScores(Task task, WorkChunk wc, Mapping m, NodesScore nodesScore) {
         for (SubTask subtask : wc) {
             if (!(subtask instanceof AbstractProject)) {
-                return true;
+                continue;
             }
 
             AbstractProject<?, ?> project = (AbstractProject<?, ?>) subtask;
