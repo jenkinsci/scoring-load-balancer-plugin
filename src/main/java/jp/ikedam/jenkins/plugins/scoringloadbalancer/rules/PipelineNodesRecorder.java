@@ -50,7 +50,7 @@ public class PipelineNodesRecorder extends RunListener<Run<?, ?>> {
     private static boolean isRuleInUse() {
         ScoringLoadBalancer.DescriptorImpl descriptor =
                 Jenkins.get().getDescriptorByType(ScoringLoadBalancer.DescriptorImpl.class);
-        if (descriptor == null || !descriptor.isEnabled()) {
+        if (!descriptor.isEnabled()) {
             return false;
         }
         return descriptor.getScoringRuleList().stream().anyMatch(BuildResultScoringRule.class::isInstance);

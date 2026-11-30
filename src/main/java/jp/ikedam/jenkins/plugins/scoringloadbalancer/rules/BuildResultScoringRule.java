@@ -246,17 +246,27 @@ public class BuildResultScoringRule extends ScoringRule {
     static boolean isPipelineAvailable() {
         Boolean available = pipelineAvailable;
         if (available == null) {
-            try {
-                ClassLoader loader = BuildResultScoringRule.class.getClassLoader();
-                Class.forName("org.jenkinsci.plugins.workflow.actions.WorkspaceAction", false, loader);
-                Class.forName("org.jenkinsci.plugins.workflow.flow.FlowExecutionOwner", false, loader);
-                available = true;
-            } catch (ClassNotFoundException | LinkageError e) {
-                available = false;
-            }
+            available = isPipelineAvailable(BuildResultScoringRule.class.getClassLoader());
             pipelineAvailable = available;
         }
         return available;
+    }
+
+    static boolean isPipelineAvailable(ClassLoader loader) {
+        try {
+            Class.forName("org.jenkinsci.plugins.workflow.actions.WorkspaceAction", false, loader);
+            Class.forName("org.jenkinsci.plugins.workflow.flow.FlowExecutionOwner", false, loader);
+            return true;
+        } catch (ClassNotFoundException | LinkageError e) {
+            return false;
+        }
+    }
+
+    /**
+     * Forgets the cached result of {@link #isPipelineAvailable()}, for tests.
+     */
+    static void resetPipelineAvailable() {
+        pipelineAvailable = null;
     }
 
     static void disablePipeline(LinkageError e) {
