@@ -10,8 +10,7 @@ Declarative <code>agent</code> sections count too, as they use the <code>node</c
 If a build used several nodes, each distinct node is scored with the result of that build.
 Scoring is per build, not per stage:
 all nodes a build used get the result of that build, whichever stage is scheduled next.
-Pipeline builds are considered once they are finished;
-builds that finished before this feature was available are not considered.
+Pipeline builds are considered once they are finished.
 The nodes of a build are recorded when it finishes, and only while the load balancer is enabled and this rule is configured.
 Builds that finished before this rule was configured are not considered.
 </p>
