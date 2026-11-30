@@ -16,8 +16,8 @@ Security issues must not be reported on GitHub. Follow the
 
 ## Building and testing
 
-You need a JDK supported by the Jenkins version in `pom.xml` (the CI build uses Java 21 and 25)
-and Maven 3.9 or newer.
+You need a JDK and Maven. The build checks for the versions it requires and
+fails with a clear message if yours are too old.
 
 Build the plugin and run all tests and static checks:
 
@@ -59,5 +59,6 @@ mvn spotless:apply
 - The pull request title is used as the changelog entry, so describe the change
   from a user's point of view.
 - Every pull request is built on [ci.jenkins.io](https://ci.jenkins.io/job/Plugins/job/scoring-load-balancer-plugin/).
-  Releases are published automatically from `main` when a maintainer labels a merged pull request
+  A release is published automatically when a pull request with a changelog label is merged;
+  pull requests labelled `skip-changelog` don't trigger a release
   (see [continuous delivery of plugins](https://www.jenkins.io/doc/developer/publishing/releasing-cd/)).
