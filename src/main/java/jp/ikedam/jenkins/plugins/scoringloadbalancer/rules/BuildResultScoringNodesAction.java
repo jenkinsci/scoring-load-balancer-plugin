@@ -26,6 +26,7 @@ package jp.ikedam.jenkins.plugins.scoringloadbalancer.rules;
 import hudson.model.InvisibleAction;
 import hudson.model.Node;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -49,7 +50,7 @@ public class BuildResultScoringNodesAction extends InvisibleAction {
      * @return the names of the nodes used by the build
      */
     public List<String> getNodeNames() {
-        return nodeNames;
+        return Collections.unmodifiableList(nodeNames);
     }
 
     /**

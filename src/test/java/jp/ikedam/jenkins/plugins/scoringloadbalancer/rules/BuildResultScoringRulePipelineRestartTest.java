@@ -26,6 +26,7 @@ package jp.ikedam.jenkins.plugins.scoringloadbalancer.rules;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import jp.ikedam.jenkins.plugins.scoringloadbalancer.ScoringLoadBalancer;
 import jp.ikedam.jenkins.plugins.scoringloadbalancer.ScoringLoadBalancer.DescriptorImpl;
@@ -69,6 +70,8 @@ class BuildResultScoringRulePipelineRestartTest {
             job.setDefinition(new CpsFlowDefinition("node { }", true));
             j.buildAndAssertSuccess(job);
 
+            // Scoring does not load the execution of the old build.
+            assertNull(job.getBuildByNumber(1).asFlowExecutionOwner().getOrNull());
             assertEquals(1, testScoringRule.nodesScoreList.size());
             assertEquals(20, testScoringRule.nodesScoreList.get(0).getScore(j.jenkins));
         });

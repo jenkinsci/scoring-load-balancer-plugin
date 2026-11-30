@@ -25,6 +25,7 @@ package jp.ikedam.jenkins.plugins.scoringloadbalancer.rules;
 
 import hudson.Extension;
 import hudson.model.AbstractBuild;
+import hudson.model.Action;
 import hudson.model.Descriptor;
 import hudson.model.Job;
 import hudson.model.Node;
@@ -36,6 +37,7 @@ import hudson.model.queue.MappingWorksheet.WorkChunk;
 import hudson.model.queue.SubTask;
 import hudson.util.FormValidation;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -215,8 +217,16 @@ public class BuildResultScoringRule extends ScoringRule {
             return node == null ? Set.of() : Set.of(node);
         }
         // Recorded when a Pipeline build completes, does not need the workflow-api plugin to be read.
-        BuildResultScoringNodesAction action = build.getAction(BuildResultScoringNodesAction.class);
-        return action == null ? Set.of() : action.getNodes();
+        // Look at the persisted actions only: getAction() also asks TransientActionFactories,
+        // which may load executions while the queue is locked.
+        @SuppressWarnings("deprecation")
+        List<? extends Action> actions = build.getActions();
+        for (Action action : actions) {
+            if (action instanceof BuildResultScoringNodesAction) {
+                return ((BuildResultScoringNodesAction) action).getNodes();
+            }
+        }
+        return Set.of();
     }
 
     private static boolean isPipelineRun(Object executable) {

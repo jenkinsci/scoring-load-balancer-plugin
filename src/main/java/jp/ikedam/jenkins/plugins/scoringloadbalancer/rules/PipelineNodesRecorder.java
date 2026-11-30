@@ -38,9 +38,9 @@ import jp.ikedam.jenkins.plugins.scoringloadbalancer.ScoringLoadBalancer;
  * as the flow graph of past builds is not loaded after a restart.
  * Does so only while the load balancer is enabled and has a {@link BuildResultScoringRule}.
  * <p>
- * Loaded only when the workflow-api plugin is installed.
+ * Always registered, but does nothing unless the classes of the workflow-api plugin are available.
  */
-@Extension(optional = true)
+@Extension
 public class PipelineNodesRecorder extends RunListener<Run<?, ?>> {
     private static final Logger LOGGER = Logger.getLogger(PipelineNodesRecorder.class.getName());
 
