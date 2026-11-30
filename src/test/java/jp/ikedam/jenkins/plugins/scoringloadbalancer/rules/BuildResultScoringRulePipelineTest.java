@@ -25,10 +25,11 @@
 package jp.ikedam.jenkins.plugins.scoringloadbalancer.rules;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import hudson.model.Result;
 import hudson.model.Slave;
-import java.util.concurrent.TimeUnit;
+import java.util.List;
 import jp.ikedam.jenkins.plugins.scoringloadbalancer.ScoringLoadBalancer;
 import jp.ikedam.jenkins.plugins.scoringloadbalancer.ScoringLoadBalancer.DescriptorImpl;
 import jp.ikedam.jenkins.plugins.scoringloadbalancer.ScoringLoadBalancer.NodesScore;
@@ -46,8 +47,6 @@ import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
  */
 @WithJenkins
 class BuildResultScoringRulePipelineTest {
-    private static final int BUILD_TIMEOUT = 30;
-
     private JenkinsRule j;
 
     private TestingScoringRule testScoringRule;
@@ -74,7 +73,7 @@ class BuildResultScoringRulePipelineTest {
     }
 
     private void run(WorkflowJob job, Result expected) throws Exception {
-        j.assertBuildStatus(expected, job.scheduleBuild2(0).get(BUILD_TIMEOUT, TimeUnit.SECONDS));
+        j.buildAndAssertStatus(expected, job);
     }
 
     private void setScript(WorkflowJob job, String script) throws Exception {
@@ -113,6 +112,45 @@ class BuildResultScoringRulePipelineTest {
         NodesScore score = scoreOfNextBuild(job);
         assertEquals(-20, score.getScore(node1));
         assertEquals(0, score.getScore(node2));
+    }
+
+    @Test
+    void testScoreUnstable() throws Exception {
+        WorkflowJob job = createJob(nodeScript(node1.getNodeName(), "unstable 'unstable'"));
+        run(job, Result.UNSTABLE);
+
+        NodesScore score = scoreOfNextBuild(job);
+        assertEquals(-10, score.getScore(node1));
+        assertEquals(0, score.getScore(node2));
+    }
+
+    @Test
+    void testNodesAreNotRecordedWithoutRule() throws Exception {
+        DescriptorImpl descriptor = (DescriptorImpl) j.jenkins.getDescriptorOrDie(ScoringLoadBalancer.class);
+        descriptor.configure(true, true, false, 0, testScoringRule);
+
+        WorkflowJob job = createJob(nodeScript(node1.getNodeName(), ""));
+        WorkflowRun build = j.buildAndAssertSuccess(job);
+        assertNull(build.getAction(BuildResultScoringNodesAction.class));
+    }
+
+    @Test
+    void testNodesAreNotRecordedWhenDisabled() throws Exception {
+        DescriptorImpl descriptor = (DescriptorImpl) j.jenkins.getDescriptorOrDie(ScoringLoadBalancer.class);
+        descriptor.configure(false, true, false, 0, new BuildResultScoringRule(10, 10, -1, 2, -1, -2));
+
+        WorkflowJob job = createJob(nodeScript(node1.getNodeName(), ""));
+        WorkflowRun build = j.buildAndAssertSuccess(job);
+        assertNull(build.getAction(BuildResultScoringNodesAction.class));
+    }
+
+    @Test
+    void testNodesAreRecordedWithRule() throws Exception {
+        WorkflowJob job = createJob(nodeScript(node1.getNodeName(), ""));
+        WorkflowRun build = j.buildAndAssertSuccess(job);
+        assertEquals(
+                List.of(node1.getNodeName()),
+                build.getAction(BuildResultScoringNodesAction.class).getNodeNames());
     }
 
     @Test

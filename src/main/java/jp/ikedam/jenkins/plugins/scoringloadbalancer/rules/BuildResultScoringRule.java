@@ -149,14 +149,18 @@ public class BuildResultScoringRule extends ScoringRule {
      */
     @Override
     public boolean updateScores(Task task, WorkChunk wc, Mapping m, NodesScore nodesScore) {
+        if (nodesScore.getNodes().isEmpty()) {
+            return true;
+        }
+
         for (SubTask subtask : wc) {
-            // A project is scored by its own builds, a Pipeline node step by the builds of its owner job.
+            // A project is scored by its own builds, a Pipeline node step by the builds of its run's job.
             Object current = subtask.getOwnerExecutable();
             Job<?, ?> job;
             if (subtask instanceof Job) {
                 job = (Job<?, ?>) subtask;
-            } else if (subtask.getOwnerTask() instanceof Job && isPipelineRun(current)) {
-                job = (Job<?, ?>) subtask.getOwnerTask();
+            } else if (current instanceof Run && isPipelineRun(current)) {
+                job = ((Run<?, ?>) current).getParent();
             } else {
                 continue;
             }
@@ -210,14 +214,9 @@ public class BuildResultScoringRule extends ScoringRule {
             Node node = ((AbstractBuild<?, ?>) build).getBuiltOn();
             return node == null ? Set.of() : Set.of(node);
         }
-        if (isPipelineAvailable()) {
-            try {
-                return PipelineNodes.getNodes(build);
-            } catch (LinkageError e) {
-                disablePipeline(e);
-            }
-        }
-        return Set.of();
+        // Recorded when a Pipeline build completes, does not need the workflow-api plugin to be read.
+        BuildResultScoringNodesAction action = build.getAction(BuildResultScoringNodesAction.class);
+        return action == null ? Set.of() : action.getNodes();
     }
 
     private static boolean isPipelineRun(Object executable) {
@@ -234,7 +233,7 @@ public class BuildResultScoringRule extends ScoringRule {
     /**
      * @return whether the classes of the optional workflow-api plugin can be loaded
      */
-    private static boolean isPipelineAvailable() {
+    static boolean isPipelineAvailable() {
         Boolean available = pipelineAvailable;
         if (available == null) {
             try {
@@ -250,7 +249,7 @@ public class BuildResultScoringRule extends ScoringRule {
         return available;
     }
 
-    private static void disablePipeline(LinkageError e) {
+    static void disablePipeline(LinkageError e) {
         LOGGER.log(Level.WARNING, "Pipeline support is unavailable, ignoring Pipeline builds", e);
         pipelineAvailable = false;
     }
