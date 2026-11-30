@@ -137,6 +137,29 @@ class BuildResultScoringRulePipelineTest {
     }
 
     @Test
+    void testScoreDeclarativeStageAgents() throws Exception {
+        WorkflowJob job = createJob("pipeline {\n"
+                + "  agent none\n"
+                + "  stages {\n"
+                + "    stage('a') {\n"
+                + "      agent { label '" + node1.getNodeName() + "' }\n"
+                + "      steps { echo 'a' }\n"
+                + "    }\n"
+                + "    stage('b') {\n"
+                + "      agent { label '" + node2.getNodeName() + "' }\n"
+                + "      steps { echo 'b' }\n"
+                + "    }\n"
+                + "  }\n"
+                + "}");
+        run(job, Result.SUCCESS);
+
+        NodesScore score = scoreOfNextBuild(job);
+        assertEquals(20, score.getScore(node1));
+        assertEquals(20, score.getScore(node2));
+        assertEquals(0, score.getScore(node3));
+    }
+
+    @Test
     void testOnlyLastResultPerNodeCounts() throws Exception {
         WorkflowJob job = createJob(nodeScript(node1.getNodeName(), "error 'failed'"));
         run(job, Result.FAILURE);

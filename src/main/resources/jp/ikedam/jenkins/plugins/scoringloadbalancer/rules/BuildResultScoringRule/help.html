@@ -6,7 +6,10 @@ at which the target project ran on that node.
 <p>
 Pipeline jobs are supported when the Pipeline: API plugin is installed.
 The nodes on which a build allocated a workspace with the <code>node</code> step are used.
+Declarative <code>agent</code> sections count too, as they use the <code>node</code> step.
 If a build used several nodes, each distinct node is scored with the result of that build.
+Scoring is per build, not per stage:
+all nodes a build used get the result of that build, whichever stage is scheduled next.
 </p>
 <p>
 The score for the node is calculated by multiplying scale and result score.
