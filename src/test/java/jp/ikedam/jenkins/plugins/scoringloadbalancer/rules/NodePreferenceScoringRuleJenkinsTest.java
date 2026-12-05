@@ -33,6 +33,7 @@ import hudson.matrix.TextAxis;
 import hudson.model.FreeStyleProject;
 import hudson.model.labels.LabelExpression;
 import hudson.slaves.DumbSlave;
+import hudson.slaves.EnvironmentVariablesNodeProperty;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.concurrent.TimeUnit;
@@ -86,6 +87,71 @@ class NodePreferenceScoringRuleJenkinsTest {
         assertEquals(40, testScoringRule.nodesScoreList.get(0).getScore(j.jenkins));
         assertEquals(-12, testScoringRule.nodesScoreList.get(0).getScore(node1));
         assertEquals(0, testScoringRule.nodesScoreList.get(0).getScore(node2));
+    }
+
+    @Test
+    void testNodePreferenceFromEnvironmentVariable() throws Exception {
+        setScoringRule(new NodePreferenceScoringRule(4, -1));
+
+        DumbSlave node1 = j.createOnlineSlave();
+        node1.getNodeProperties().add(preferenceEnvVar("5"));
+        DumbSlave node2 = j.createOnlineSlave();
+
+        FreeStyleProject p = j.createFreeStyleProject();
+        p.scheduleBuild2(0).get(BUILD_TIMEOUT, TimeUnit.SECONDS);
+
+        assertEquals(1, testScoringRule.nodesScoreList.size());
+        assertEquals(20, testScoringRule.nodesScoreList.get(0).getScore(node1));
+        assertEquals(0, testScoringRule.nodesScoreList.get(0).getScore(node2));
+    }
+
+    @Test
+    void testNodePropertyWinsOverEnvironmentVariable() throws Exception {
+        setScoringRule(new NodePreferenceScoringRule(4, -1));
+
+        DumbSlave node1 = j.createOnlineSlave();
+        node1.getNodeProperties().add(new BuildPreferenceNodeProperty(-3));
+        node1.getNodeProperties().add(preferenceEnvVar("5"));
+
+        FreeStyleProject p = j.createFreeStyleProject();
+        p.scheduleBuild2(0).get(BUILD_TIMEOUT, TimeUnit.SECONDS);
+
+        assertEquals(1, testScoringRule.nodesScoreList.size());
+        assertEquals(-12, testScoringRule.nodesScoreList.get(0).getScore(node1));
+    }
+
+    @Test
+    void testInvalidEnvironmentVariableIsIgnored() throws Exception {
+        setScoringRule(new NodePreferenceScoringRule(4, -1));
+
+        DumbSlave node1 = j.createOnlineSlave();
+        node1.getNodeProperties().add(preferenceEnvVar("high"));
+
+        FreeStyleProject p = j.createFreeStyleProject();
+        p.scheduleBuild2(0).get(BUILD_TIMEOUT, TimeUnit.SECONDS);
+
+        assertEquals(1, testScoringRule.nodesScoreList.size());
+        assertEquals(0, testScoringRule.nodesScoreList.get(0).getScore(node1));
+    }
+
+    @Test
+    void testGlobalEnvironmentVariableIsNotUsed() throws Exception {
+        setScoringRule(new NodePreferenceScoringRule(4, -1));
+
+        j.jenkins.getGlobalNodeProperties().add(preferenceEnvVar("5"));
+        DumbSlave node1 = j.createOnlineSlave();
+
+        FreeStyleProject p = j.createFreeStyleProject();
+        p.scheduleBuild2(0).get(BUILD_TIMEOUT, TimeUnit.SECONDS);
+
+        assertEquals(1, testScoringRule.nodesScoreList.size());
+        assertEquals(0, testScoringRule.nodesScoreList.get(0).getScore(j.jenkins));
+        assertEquals(0, testScoringRule.nodesScoreList.get(0).getScore(node1));
+    }
+
+    private static EnvironmentVariablesNodeProperty preferenceEnvVar(String value) {
+        return new EnvironmentVariablesNodeProperty(
+                new EnvironmentVariablesNodeProperty.Entry(NodePreferenceScoringRule.PREFERENCE_ENV_VAR, value));
     }
 
     @Test
