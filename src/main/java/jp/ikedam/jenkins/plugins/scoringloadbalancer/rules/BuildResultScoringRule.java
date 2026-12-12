@@ -46,7 +46,11 @@ import org.kohsuke.stapler.QueryParameter;
 import org.kohsuke.stapler.verb.POST;
 
 /**
- * A scorekeeper depends on build results on each nodes.
+ * Scores nodes depending on the results of past builds on each node.
+ * <p>
+ * For each node, the most recent build of the project that ran on it (among the
+ * last {@link #getNumberOfBuilds()} builds) is evaluated. Its result decides the
+ * base score, which is then multiplied by a scale that grows for older builds.
  */
 public class BuildResultScoringRule extends ScoringRule {
     // default values are defined in config.jelly
@@ -58,13 +62,17 @@ public class BuildResultScoringRule extends ScoringRule {
     private final int scoreForFailure;
 
     /**
-     * @return the numberOfBuilds
+     * Returns the number of past builds to examine.
+     *
+     * @return the number of builds
      */
     public int getNumberOfBuilds() {
         return numberOfBuilds;
     }
 
     /**
+     * Returns the base scale applied to the score of the latest build.
+     *
      * @return the scale
      */
     public int getScale() {
@@ -72,28 +80,36 @@ public class BuildResultScoringRule extends ScoringRule {
     }
 
     /**
-     * @return the scaleAdjustForOlder
+     * Returns the value added to the scale for each build further in the past.
+     *
+     * @return the scale adjustment for older builds
      */
     public int getScaleAdjustForOlder() {
         return scaleAdjustForOlder;
     }
 
     /**
-     * @return the scoreForSuccess
+     * Returns the score given to a node whose evaluated build succeeded.
+     *
+     * @return the score for a successful build
      */
     public int getScoreForSuccess() {
         return scoreForSuccess;
     }
 
     /**
-     * @return the scoreForUnstable
+     * Returns the score given to a node whose evaluated build was unstable.
+     *
+     * @return the score for an unstable build
      */
     public int getScoreForUnstable() {
         return scoreForUnstable;
     }
 
     /**
-     * @return the scoreForFailure
+     * Returns the score given to a node whose evaluated build failed.
+     *
+     * @return the score for a failed build
      */
     public int getScoreForFailure() {
         return scoreForFailure;
@@ -104,12 +120,12 @@ public class BuildResultScoringRule extends ScoringRule {
      * <p>
      * Initialized with values a user configured.
      *
-     * @param numberOfBuilds int
-     * @param scale int
-     * @param scaleAdjustForOlder int
-     * @param scoreForSuccess int
-     * @param scoreForUnstable int
-     * @param scoreForFailure int
+     * @param numberOfBuilds      the number of past builds to examine
+     * @param scale               the base scale applied to the score of the latest build
+     * @param scaleAdjustForOlder the value added to the scale for each build further in the past
+     * @param scoreForSuccess     the score given for a successful build
+     * @param scoreForUnstable    the score given for an unstable build
+     * @param scoreForFailure     the score given for a failed build
      */
     @DataBoundConstructor
     public BuildResultScoringRule(
@@ -129,11 +145,15 @@ public class BuildResultScoringRule extends ScoringRule {
 
     /**
      * Scores the nodes depending on build results on those nodes.
+     * <p>
+     * Each node is scored at most once per project, using the newest build that
+     * ran on it and finished as success, unstable or failure.
      *
-     * @param task Task
-     * @param wc WorkChunk
-     * @param m Mapping
-     * @param nodesScore NodeScore
+     * @param task       the root task to build
+     * @param wc         the current work chunk (a set of subtasks that must run on the same node)
+     * @param m          the current mapping status, which may already contain assigned nodes
+     * @param nodesScore a map from nodes to their scores, updated by this method
+     * @return {@code true} to continue scoring with subsequent {@link ScoringRule}s
      */
     @Override
     public boolean updateScores(Task task, WorkChunk wc, Mapping m, NodesScore nodesScore) {
@@ -173,7 +193,7 @@ public class BuildResultScoringRule extends ScoringRule {
     }
 
     /**
-     * Manages views for {@link BuildResultScoringRule}
+     * Manages views for {@link BuildResultScoringRule}.
      */
     @Extension
     @Symbol("buildResultScoringRule")
@@ -181,7 +201,7 @@ public class BuildResultScoringRule extends ScoringRule {
         /**
          * Returns the name to display.
          * <p>
-         * Displayed in System Configuration page, as a name of a scoring rule.
+         * Displayed in the System Configuration page, as the name of a scoring rule.
          *
          * @return the name to display
          * @see hudson.model.Descriptor#getDisplayName()
@@ -192,10 +212,12 @@ public class BuildResultScoringRule extends ScoringRule {
         }
 
         /**
-         * Verify the input number of builds.
+         * Verifies the input number of builds.
+         * <p>
+         * The value must be a positive integer.
          *
-         * @param value String
-         * @return FormValidation
+         * @param value the value entered by the user
+         * @return {@link FormValidation#ok()} if the value is valid, otherwise an error
          */
         @POST
         public FormValidation doCheckNumberOfBuilds(@QueryParameter String value) {
@@ -216,10 +238,10 @@ public class BuildResultScoringRule extends ScoringRule {
         }
 
         /**
-         * Verify the input scale.
+         * Verifies the input scale.
          *
-         * @param value String
-         * @return FormValidation
+         * @param value the value entered by the user
+         * @return {@link FormValidation#ok()} if the value is an integer, otherwise an error
          */
         @POST
         public FormValidation doCheckScale(@QueryParameter String value) {
@@ -228,10 +250,10 @@ public class BuildResultScoringRule extends ScoringRule {
         }
 
         /**
-         * Verify the input scaleAdjustForOlder.
+         * Verifies the input scaleAdjustForOlder.
          *
-         * @param value String
-         * @return FormValidation
+         * @param value the value entered by the user
+         * @return {@link FormValidation#ok()} if the value is an integer, otherwise an error
          */
         @POST
         public FormValidation doCheckScaleAdjustForOlder(@QueryParameter String value) {
@@ -240,10 +262,10 @@ public class BuildResultScoringRule extends ScoringRule {
         }
 
         /**
-         * Verify the input scoreForSuccess.
+         * Verifies the input scoreForSuccess.
          *
-         * @param value String
-         * @return FormValidation
+         * @param value the value entered by the user
+         * @return {@link FormValidation#ok()} if the value is an integer, otherwise an error
          */
         @POST
         public FormValidation doCheckScoreForSuccess(@QueryParameter String value) {
@@ -252,10 +274,10 @@ public class BuildResultScoringRule extends ScoringRule {
         }
 
         /**
-         * Verify the input scoreForUnstable.
+         * Verifies the input scoreForUnstable.
          *
-         * @param value String
-         * @return FormValidation
+         * @param value the value entered by the user
+         * @return {@link FormValidation#ok()} if the value is an integer, otherwise an error
          */
         @POST
         public FormValidation doCheckScoreForUnstable(@QueryParameter String value) {
@@ -264,10 +286,10 @@ public class BuildResultScoringRule extends ScoringRule {
         }
 
         /**
-         * Verify the input scoreForFailure.
+         * Verifies the input scoreForFailure.
          *
-         * @param value String
-         * @return FormValidation
+         * @param value the value entered by the user
+         * @return {@link FormValidation#ok()} if the value is an integer, otherwise an error
          */
         @POST
         public FormValidation doCheckScoreForFailure(@QueryParameter String value) {

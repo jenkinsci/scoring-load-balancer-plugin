@@ -36,15 +36,18 @@ import org.kohsuke.stapler.QueryParameter;
 import org.kohsuke.stapler.verb.POST;
 
 /**
- * Holds configuration that how this node is preferred.
+ * Holds the configuration of how much this node is preferred.
+ * <p>
+ * Used by {@link jp.ikedam.jenkins.plugins.scoringloadbalancer.rules.NodePreferenceScoringRule}
+ * to score nodes.
  */
 public class BuildPreferenceNodeProperty extends NodeProperty<Node> {
     private final int preference;
 
     /**
-     * Returns how this node is preferred.
+     * Returns how much this node is preferred.
      * <p>
-     * Larger value is more preferred.
+     * A larger value means the node is more preferred.
      *
      * @return the preference
      */
@@ -57,7 +60,7 @@ public class BuildPreferenceNodeProperty extends NodeProperty<Node> {
      * <p>
      * Initialized with values a user configured.
      *
-     * @param preference int
+     * @param preference how much the node is preferred; a larger value is more preferred
      */
     @DataBoundConstructor
     public BuildPreferenceNodeProperty(int preference) {
@@ -65,16 +68,16 @@ public class BuildPreferenceNodeProperty extends NodeProperty<Node> {
     }
 
     /**
-     * Manage views for {@link BuildPreferenceNodeProperty}
+     * Manages views for {@link BuildPreferenceNodeProperty}.
      */
     @Extension
     public static class DescriptorImpl extends NodePropertyDescriptor {
         /**
          * Returns the name to display.
          * <p>
-         * Displayed in Node Configuration page as a property name.
+         * Displayed in the Node Configuration page, as a property name.
          *
-         * @return Returns the name to display.
+         * @return the name to display
          * @see hudson.model.Descriptor#getDisplayName()
          */
         @Override
@@ -83,10 +86,10 @@ public class BuildPreferenceNodeProperty extends NodeProperty<Node> {
         }
 
         /**
-         * Verify an input preference value.
+         * Verifies the input preference value.
          *
-         * @param value String
-         * @return {@link FormValidation}
+         * @param value the value entered by the user
+         * @return {@link FormValidation#ok()} if the value is an integer, otherwise an error
          */
         @POST
         public FormValidation doCheckPreference(@QueryParameter String value) {

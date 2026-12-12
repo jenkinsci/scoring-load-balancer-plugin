@@ -225,7 +225,7 @@ public class ScoringLoadBalancer extends LoadBalancer implements Describable<Sco
      *   <li>Pick the first subtask</li>
      *   <li>Score all nodes by calling all enabled {@link ScoringRule}</li>
      *   <li>Pick the node with the highest score. Assign that node to the current subtask.</li>
-     *   <li>Pick the next subtask, and back to 2. Scoring is performed for each subtasks,
+     *   <li>Pick the next subtask, and back to 2. Scoring is performed for each subtask,
      *     for the case scores differ for each subtask.</li>
      *   <li>If assignment is failed (e.g. some constraints are broken), pick the next node, and back to 3.</li>
      *   <li>If assignment is succeeded, return that assignment.</li>
@@ -581,7 +581,7 @@ public class ScoringLoadBalancer extends LoadBalancer implements Describable<Sco
          * Add score to the node.
          *
          * @param node the node to add the score to
-         * @param score the score to add (may be negative)
+         * @param score the score to add (maybe negative)
          */
         public void addScore(Node node, int score) {
             addScore(nodeExecutorMap.get(node), score);
@@ -593,7 +593,7 @@ public class ScoringLoadBalancer extends LoadBalancer implements Describable<Sco
          * Same to call {@link NodesScore#addScore(Node, int)} for executor.node
          *
          * @param executor the executor to add the score to
-         * @param score the score to add (may be negative)
+         * @param score the score to add (maybe negative)
          */
         public void addScore(ExecutorChunk executor, int score) {
             executorScoreMap.put(executor, executorScoreMap.get(executor) + score);
