@@ -25,9 +25,14 @@
 package jp.ikedam.jenkins.plugins.scoringloadbalancer.rules;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 import hudson.model.*;
 import hudson.model.labels.LabelExpression;
+import hudson.model.queue.MappingWorksheet.Mapping;
+import hudson.model.queue.MappingWorksheet.WorkChunk;
+import hudson.model.queue.SubTask;
+import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import jp.ikedam.jenkins.plugins.scoringloadbalancer.ScoringLoadBalancer;
@@ -395,6 +400,23 @@ class BuildResultScoringRuleJenkinsTest {
         for (Node node : testScoringRule.nodesScoreList.get(i).getNodes()) {
             assertEquals(0, testScoringRule.nodesScoreList.get(i).getScore(node));
         }
+    }
+
+    @Test
+    void testSubTaskWithoutProjectDoesNotSkipFollowingSubTasks() throws Exception {
+        FreeStyleProject p = j.createFreeStyleProject();
+        p.setAssignedLabel(LabelExpression.parseExpression(node1.getNodeName()));
+        j.assertBuildStatusSuccess(p.scheduleBuild2(0).get(BUILD_TIMEOUT, TimeUnit.SECONDS));
+
+        SubTask other = mock(SubTask.class);
+        WorkChunk wc = mock(WorkChunk.class);
+        when(wc.iterator()).thenReturn(List.<SubTask>of(other, p).iterator());
+        ScoringLoadBalancer.NodesScore nodesScore = mock(ScoringLoadBalancer.NodesScore.class);
+        when(nodesScore.getNodes()).thenReturn(List.of(node1, node2));
+
+        new BuildResultScoringRule(10, 10, -1, 2, -1, -2).updateScores(p, wc, mock(Mapping.class), nodesScore);
+
+        verify(nodesScore).addScore(node1, 20);
     }
 
     @Test
