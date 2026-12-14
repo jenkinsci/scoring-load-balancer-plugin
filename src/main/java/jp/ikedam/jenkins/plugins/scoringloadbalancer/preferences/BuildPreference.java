@@ -84,20 +84,6 @@ public class BuildPreference implements Describable<BuildPreference> {
     }
 
     /**
-     * Returns the descriptor of this instance.
-     * <p>
-     * Replaces the implementation formerly inherited from the deprecated
-     * {@code AbstractDescribableImpl}.
-     *
-     * @return the descriptor, which is {@link DescriptorImpl}
-     */
-    @Override
-    @SuppressWarnings("unchecked")
-    public Descriptor<BuildPreference> getDescriptor() {
-        return Jenkins.get().getDescriptorOrDie(getClass());
-    }
-
-    /**
      * Manages views for {@link BuildPreference}.
      */
     @Extension
