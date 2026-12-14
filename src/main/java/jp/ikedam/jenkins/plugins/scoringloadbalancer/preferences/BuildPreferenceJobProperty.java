@@ -31,7 +31,7 @@ import hudson.model.JobPropertyDescriptor;
 import java.util.List;
 import net.sf.json.JSONObject;
 import org.kohsuke.stapler.DataBoundConstructor;
-import org.kohsuke.stapler.StaplerRequest;
+import org.kohsuke.stapler.StaplerRequest2;
 
 /**
  * Holds configuration that which nodes are preferred by a project.
@@ -42,7 +42,7 @@ public class BuildPreferenceJobProperty extends JobProperty<AbstractProject<?, ?
      */
     public static final String PROPERTYNAME = "build_preference_job_property";
 
-    private List<BuildPreference> buildPreferenceList;
+    private final List<BuildPreference> buildPreferenceList;
 
     /**
      * Returns the list of preferences.
@@ -60,7 +60,7 @@ public class BuildPreferenceJobProperty extends JobProperty<AbstractProject<?, ?
      * <p>
      * Initialized with values a user configured.
      *
-     * @param buildPreferenceList
+     * @param buildPreferenceList list of build preferences
      */
     @DataBoundConstructor
     public BuildPreferenceJobProperty(List<BuildPreference> buildPreferenceList) {
@@ -98,14 +98,14 @@ public class BuildPreferenceJobProperty extends JobProperty<AbstractProject<?, ?
          * Create a new instance {@link BuildPreferenceJobProperty}
          * from configurations specified by a user in System Configuration page.
          *
-         * @param req
-         * @param formData
-         * @return
-         * @throws hudson.model.Descriptor.FormException
+         * @param req StaplerRequest
+         * @param formData JSONObject
+         * @return BuildPreferenceJobProperty
+         * @throws hudson.model.Descriptor.FormException error
          * @see hudson.model.JobPropertyDescriptor#newInstance(org.kohsuke.stapler.StaplerRequest, net.sf.json.JSONObject)
          */
         @Override
-        public BuildPreferenceJobProperty newInstance(StaplerRequest req, JSONObject formData)
+        public BuildPreferenceJobProperty newInstance(StaplerRequest2 req, JSONObject formData)
                 throws hudson.model.Descriptor.FormException {
             if (formData == null || formData.isNullObject()) {
                 return null;

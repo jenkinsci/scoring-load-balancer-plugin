@@ -56,7 +56,7 @@ import net.sf.json.JSONObject;
 import org.jenkinsci.Symbol;
 import org.jspecify.annotations.NonNull;
 import org.kohsuke.stapler.DataBoundSetter;
-import org.kohsuke.stapler.StaplerRequest;
+import org.kohsuke.stapler.StaplerRequest2;
 
 /**
  * LoadBalancer using scores of nodes.
@@ -83,6 +83,8 @@ public class ScoringLoadBalancer extends LoadBalancer implements Describable<Sco
     private final LoadBalancer fallback;
 
     /**
+     * Returns the {@link LoadBalancer} used when this one is disabled or fails.
+     *
      * @return {@link LoadBalancer} to fall back
      */
     public LoadBalancer getFallback() {
@@ -90,6 +92,8 @@ public class ScoringLoadBalancer extends LoadBalancer implements Describable<Sco
     }
 
     /**
+     * Returns the {@link ScoringRule}s currently enabled in the System Configuration page.
+     *
      * @return list of {@link ScoringRule}s
      */
     public List<ScoringRule> getScoringRuleList() {
@@ -149,11 +153,14 @@ public class ScoringLoadBalancer extends LoadBalancer implements Describable<Sco
 
     /**
      * Decides nodes to run tasks on.
+     * <p>
+     * If this LoadBalancer is disabled, or scoring fails with an exception, the decision is delegated
+     * to the {@link LoadBalancer} to fall back.
      *
      * @param task the root task.
      * @param worksheet an object containing information of subtasks to execute and nodes tasks can execute on.
      *
-     * @return mapping from subtasks to nodes.
+     * @return mapping from subtasks to nodes, or {@code null} if no proper mapping is found now.
      *
      * @see hudson.model.LoadBalancer#map(hudson.model.Queue.Task, hudson.model.queue.MappingWorksheet)
      */
@@ -194,6 +201,17 @@ public class ScoringLoadBalancer extends LoadBalancer implements Describable<Sco
         return null;
     }
 
+    /**
+     * Decide nodes to execute all subtasks on, starting from the first subtask.
+     *
+     * @param m the mapping to fill in
+     * @param task the root task
+     * @param worksheet the worksheet containing subtasks and applicable nodes
+     * @param scoringRuleList the scoring rules to apply
+     * @return whether a proper assignment is found.
+     * @throws Exception if a {@link ScoringRule} fails
+     * @see #assignGreedily(Mapping, Task, MappingWorksheet, List, int)
+     */
     private boolean assignGreedily(Mapping m, Task task, MappingWorksheet worksheet, List<ScoringRule> scoringRuleList)
             throws Exception {
         return assignGreedily(m, task, worksheet, scoringRuleList, 0);
@@ -202,25 +220,25 @@ public class ScoringLoadBalancer extends LoadBalancer implements Describable<Sco
     /**
      * Decide nodes to execute subtasks on.
      * <p>
-     * Decides in a　greedy and recursive way as following steps:
+     * Decides in a greedy and recursive way as following steps:
      * <ol>
      *   <li>Pick the first subtask</li>
      *   <li>Score all nodes by calling all enabled {@link ScoringRule}</li>
      *   <li>Pick the node with the highest score. Assign that node to the current subtask.</li>
-     *   <li>Pick the next subtask, and back to 2. Scoring is performed for each subtasks,
+     *   <li>Pick the next subtask, and back to 2. Scoring is performed for each subtask,
      *     for the case scores differ for each subtask.</li>
-     *   <li>If assignment is failed (e.g. some constrains is broken), pick the next node, and back to 3.</li>
+     *   <li>If assignment is failed (e.g. some constraints are broken), pick the next node, and back to 3.</li>
      *   <li>If assignment is succeeded, return that assignment.</li>
      * </ol>
      *
-     * @param m Mapping
-     * @param task Task
-     * @param worksheet MappingWorkSheet
-     * @param scoringRuleList List
-     * @param targetWorkChunk Integer
-     * @return　whether a proper assignment is found.
+     * @param m the mapping to fill in
+     * @param task the root task
+     * @param worksheet the worksheet containing subtasks and applicable nodes
+     * @param scoringRuleList the scoring rules to apply
+     * @param targetWorkChunk the index of the subtask (work chunk) to assign in this call
+     * @return whether a proper assignment is found.
      *
-     * @throws Exception error
+     * @throws Exception if a {@link ScoringRule} fails
      */
     private boolean assignGreedily(
             Mapping m, Task task, MappingWorksheet worksheet, List<ScoringRule> scoringRuleList, int targetWorkChunk)
@@ -233,7 +251,7 @@ public class ScoringLoadBalancer extends LoadBalancer implements Describable<Sco
         WorkChunk wc = worksheet.works(targetWorkChunk);
 
         // Initialize nodes-to-scores map.
-        List<ExecutorChunk> executors = new ArrayList<ExecutorChunk>(wc.applicableExecutorChunks());
+        List<ExecutorChunk> executors = new ArrayList<>(wc.applicableExecutorChunks());
         NodesScore nodesScore = new NodesScore(executors);
 
         // Score nodes by calling enabled ScoringRules.
@@ -265,10 +283,12 @@ public class ScoringLoadBalancer extends LoadBalancer implements Describable<Sco
     }
 
     /**
-     * sort {@link ExecutorChunk}s (that is, nodes) by scores.
+     * Sort {@link ExecutorChunk}s (that is, nodes) by scores, highest score first.
+     * <p>
+     * Executors are shuffled before sorting, so nodes with the same score are chosen randomly.
      *
-     * @param executors List of executors
-     * @param nodesScore NodeScore
+     * @param executors list of executors to sort (modified in place)
+     * @param nodesScore the scores of the executors
      */
     protected void sortExecutors(List<ExecutorChunk> executors, NodesScore nodesScore) {
         Collections.shuffle(executors);
@@ -278,17 +298,18 @@ public class ScoringLoadBalancer extends LoadBalancer implements Describable<Sco
     /**
      * Log scores. For diagnostics purpose.
      *
-     * @param executors List
-     * @param nodesScore NodeScore
+     * @param wc the work chunk (subtask) the scores are calculated for
+     * @param executors list of executors, in the order they are going to be tried
+     * @param nodesScore the scores of the executors
      */
     protected void reportScores(WorkChunk wc, List<ExecutorChunk> executors, NodesScore nodesScore) {
-        List<String> lines = new ArrayList<String>();
+        List<String> lines = new ArrayList<>();
         List<String> wcs = wc.stream().map(SubTask::toString).collect(Collectors.toList());
         lines.add(String.format("Scoring for %s:", String.join(",", wcs)));
         for (ExecutorChunk ec : executors) {
             lines.add(String.format("  %20s: %4d", ec.getName(), nodesScore.getScore(ec)));
         }
-        LOGGER.info(String.join(System.getProperty("line.separator"), lines));
+        LOGGER.info(() -> String.join(System.lineSeparator(), lines));
     }
 
     /**
@@ -304,7 +325,7 @@ public class ScoringLoadBalancer extends LoadBalancer implements Describable<Sco
 
     /**
      * Descriptor for {@link ScoringLoadBalancer}
-     *
+     * <p>
      * Manages views and holds configuration for {@link ScoringLoadBalancer}.
      */
     @Extension
@@ -380,16 +401,21 @@ public class ScoringLoadBalancer extends LoadBalancer implements Describable<Sco
 
         /**
          * Update and store configuration.
+         * <p>
+         * Optional settings are reset to their defaults before data-binding, so that settings
+         * omitted from the submitted form (e.g. unchecked checkboxes) are not left with stale values.
          *
-         * @param req
-         * @param json
+         * @param req the Stapler request of the submitted configuration form
+         * @param json the submitted configuration, as JSON
          *
-         * @return boolean
+         * @return {@code true} if the configuration is updated and saved
          *
-         * @see hudson.model.Descriptor#configure(org.kohsuke.stapler.StaplerRequest, net.sf.json.JSONObject)
+         * @throws Descriptor.FormException if the submitted configuration is invalid
+         *
+         * @see hudson.model.Descriptor#configure(org.kohsuke.stapler.StaplerRequest2, net.sf.json.JSONObject)
          */
         @Override
-        public boolean configure(StaplerRequest req, JSONObject json) throws hudson.model.Descriptor.FormException {
+        public boolean configure(StaplerRequest2 req, JSONObject json) throws Descriptor.FormException {
             // reset optional authentication to default before data-binding
             this.enabled = true;
             this.reportScoresEnabled = false;
@@ -401,14 +427,16 @@ public class ScoringLoadBalancer extends LoadBalancer implements Describable<Sco
         }
 
         /**
+         * Updates and stores configuration directly, without a form submission.
+         * <p>
          * Used for testing purpose.
          *
-         * @param enabled
-         * @param reportScoresEnabled
-         * @param simultaneousBuildsWorkaroundEnabled
-         * @param simultaneousBuildsWorkaroundThrottleTime
-         * @param scoringRuleList
-         * @return
+         * @param enabled whether ScoringLoadBalancer is enabled
+         * @param reportScoresEnabled whether to log scores of nodes
+         * @param simultaneousBuildsWorkaroundEnabled whether to enable the workaround for simultaneous builds
+         * @param simultaneousBuildsWorkaroundThrottleTime the throttle time of the workaround, in milliseconds
+         * @param scoringRuleList the scoring rules to enable
+         * @return always {@code true}
          */
         public boolean configure(
                 boolean enabled,
@@ -426,14 +454,18 @@ public class ScoringLoadBalancer extends LoadBalancer implements Describable<Sco
         }
 
         /**
+         * Updates and stores configuration directly, without a form submission.
+         * <p>
+         * Varargs variant of
+         * {@link #configure(boolean, boolean, boolean, int, List)}.
          * Used for testing purpose.
          *
-         * @param enabled
-         * @param reportScoresEnabled
-         * @param simultaneousBuildsWorkaroundEnabled
-         * @param simultaneousBuildsWorkaroundThrottleTime
-         * @param scoringRules
-         * @return
+         * @param enabled whether ScoringLoadBalancer is enabled
+         * @param reportScoresEnabled whether to log scores of nodes
+         * @param simultaneousBuildsWorkaroundEnabled whether to enable the workaround for simultaneous builds
+         * @param simultaneousBuildsWorkaroundThrottleTime the throttle time of the workaround, in milliseconds
+         * @param scoringRules the scoring rules to enable
+         * @return always {@code true}
          */
         public boolean configure(
                 boolean enabled,
@@ -499,7 +531,7 @@ public class ScoringLoadBalancer extends LoadBalancer implements Describable<Sco
 
     /**
      * Holds scores of nodes.
-     *
+     * <p>
      * A node with a larger score is preferred to use.
      */
     public static class NodesScore {
@@ -512,12 +544,12 @@ public class ScoringLoadBalancer extends LoadBalancer implements Describable<Sco
          * <p>
          * Initialize scores for each node to 0.
          *
-         * @param executors Collection
+         * @param executors the executors to score
          */
         public NodesScore(Collection<ExecutorChunk> executors) {
-            nodeExecutorMap = new HashMap<Node, ExecutorChunk>(executors.size());
-            executorScoreMap = new HashMap<ExecutorChunk, Integer>(executors.size());
-            invalidExecutors = new HashSet<ExecutorChunk>();
+            nodeExecutorMap = new HashMap<>(executors.size());
+            executorScoreMap = new HashMap<>(executors.size());
+            invalidExecutors = new HashSet<>();
 
             for (ExecutorChunk executor : executors) {
                 nodeExecutorMap.put(executor.node, executor);
@@ -548,8 +580,8 @@ public class ScoringLoadBalancer extends LoadBalancer implements Describable<Sco
         /**
          * Add score to the node.
          *
-         * @param node
-         * @param score
+         * @param node the node to add the score to
+         * @param score the score to add (maybe negative)
          */
         public void addScore(Node node, int score) {
             addScore(nodeExecutorMap.get(node), score);
@@ -560,8 +592,8 @@ public class ScoringLoadBalancer extends LoadBalancer implements Describable<Sco
          * <p>
          * Same to call {@link NodesScore#addScore(Node, int)} for executor.node
          *
-         * @param executor
-         * @param score
+         * @param executor the executor to add the score to
+         * @param score the score to add (maybe negative)
          */
         public void addScore(ExecutorChunk executor, int score) {
             executorScoreMap.put(executor, executorScoreMap.get(executor) + score);
@@ -570,7 +602,7 @@ public class ScoringLoadBalancer extends LoadBalancer implements Describable<Sco
         /**
          * Reset the score of the node to 0.
          *
-         * @param node
+         * @param node the node whose score is reset
          */
         public void resetScore(Node node) {
             resetScore(nodeExecutorMap.get(node));
@@ -581,7 +613,7 @@ public class ScoringLoadBalancer extends LoadBalancer implements Describable<Sco
          * <p>
          * Same to call {@link NodesScore#resetScore(Node)} for executor.node
          *
-         * @param executor
+         * @param executor the executor whose score is reset
          */
         public void resetScore(ExecutorChunk executor) {
             executorScoreMap.put(executor, 0);
@@ -590,8 +622,8 @@ public class ScoringLoadBalancer extends LoadBalancer implements Describable<Sco
         /**
          * Get the score of the node.
          *
-         * @param node
-         * @return
+         * @param node the node to get the score of
+         * @return the score of the node
          */
         public int getScore(Node node) {
             return getScore(nodeExecutorMap.get(node));
@@ -602,8 +634,8 @@ public class ScoringLoadBalancer extends LoadBalancer implements Describable<Sco
          * <p>
          * Same to call {@link NodesScore#getScore(Node)} for executor.node.
          *
-         * @param executor
-         * @return
+         * @param executor the executor to get the score of
+         * @return the score of the executor
          */
         public int getScore(ExecutorChunk executor) {
             return executorScoreMap.get(executor);
@@ -614,7 +646,7 @@ public class ScoringLoadBalancer extends LoadBalancer implements Describable<Sco
          * <p>
          * Same to call {@link NodesScore#markInvalid(Node)} for executor.node.
          *
-         * @param executor
+         * @param executor the executor to mark invalid
          */
         public void markInvalid(ExecutorChunk executor) {
             invalidExecutors.add(executor);
@@ -623,7 +655,7 @@ public class ScoringLoadBalancer extends LoadBalancer implements Describable<Sco
         /**
          * Make the task not run on this node.
          *
-         * @param node
+         * @param node the node to mark invalid
          */
         public void markInvalid(Node node) {
             markInvalid(nodeExecutorMap.get(node));
@@ -644,18 +676,22 @@ public class ScoringLoadBalancer extends LoadBalancer implements Describable<Sco
         }
 
         /**
+         * Returns whether the task must not run on this node.
+         * <p>
          * Same to call {@link NodesScore#isInvalid(Node)} for executor.node.
          *
-         * @param executor
-         * @return
+         * @param executor the executor to check
+         * @return whether the executor is marked invalid
          */
         public boolean isInvalid(ExecutorChunk executor) {
             return invalidExecutors.contains(executor);
         }
 
         /**
-         * @param node
-         * @return
+         * Returns whether the task must not run on this node.
+         *
+         * @param node the node to check
+         * @return whether the node is marked invalid
          */
         public boolean isInvalid(Node node) {
             return isInvalid(nodeExecutorMap.get(node));
@@ -663,6 +699,8 @@ public class ScoringLoadBalancer extends LoadBalancer implements Describable<Sco
 
         /**
          * Comparator for sorting {@link ExecutorChunk}
+         * <p>
+         * Orders executors by score, highest score first.
          */
         public class ExecutorComparator implements Comparator<ExecutorChunk> {
             @Override

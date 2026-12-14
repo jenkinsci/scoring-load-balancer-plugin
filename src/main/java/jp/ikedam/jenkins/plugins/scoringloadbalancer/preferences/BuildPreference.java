@@ -24,13 +24,14 @@
 
 package jp.ikedam.jenkins.plugins.scoringloadbalancer.preferences;
 
+import static hudson.model.Label.parseExpression;
+
 import hudson.Extension;
-import hudson.model.AbstractDescribableImpl;
 import hudson.model.AutoCompletionCandidates;
+import hudson.model.Describable;
 import hudson.model.Descriptor;
 import hudson.model.Item;
 import hudson.model.Label;
-import hudson.model.labels.LabelExpression;
 import hudson.util.FormValidation;
 import java.util.*;
 import jenkins.model.Jenkins;
@@ -41,11 +42,11 @@ import org.kohsuke.stapler.QueryParameter;
 import org.kohsuke.stapler.verb.POST;
 
 /**
- * Holds the configuration that which nodes are preferred to use.
+ * Holds the configuration of which nodes are preferred to use.
  * <p>
  * Used by {@link BuildPreferenceJobProperty}.
  */
-public class BuildPreference extends AbstractDescribableImpl<BuildPreference> {
+public class BuildPreference implements Describable<BuildPreference> {
     private final String labelExpression;
 
     /**
@@ -73,8 +74,8 @@ public class BuildPreference extends AbstractDescribableImpl<BuildPreference> {
      * <p>
      * Initialized with values a user configured.
      *
-     * @param labelExpression
-     * @param preference
+     * @param labelExpression the label expression that selects the target nodes
+     * @param preference      the preference score for the target nodes; a larger value is more preferred
      */
     @DataBoundConstructor
     public BuildPreference(String labelExpression, int preference) {
@@ -83,7 +84,7 @@ public class BuildPreference extends AbstractDescribableImpl<BuildPreference> {
     }
 
     /**
-     * Manages view for {@link BuildPreference}.
+     * Manages views for {@link BuildPreference}.
      */
     @Extension
     public static class DescriptorImpl extends Descriptor<BuildPreference> {
@@ -101,24 +102,24 @@ public class BuildPreference extends AbstractDescribableImpl<BuildPreference> {
         }
 
         /**
-         * Autocomplete for LabelExpression.
+         * Provides autocomplete candidates for the label expression.
+         * <p>
+         * Suggests the names of existing labels that start with the token
+         * currently being typed (the last whitespace-separated token of the value).
          *
-         * @param value
-         * @return
+         * @param value the label expression entered so far
+         * @param item  the item being configured, or {@code null} if there is no context
+         * @return the candidate label names, sorted alphabetically
          */
         @POST
         public AutoCompletionCandidates doAutoCompleteLabelExpression(
                 @QueryParameter String value, @AncestorInPath Item item) {
-            if (item == null) // no context
-            {
-                Jenkins.get().checkPermission(Item.CONFIGURE);
-            } else {
-                item.checkPermission(Item.CONFIGURE);
-            }
+            // no context
+            Objects.requireNonNullElseGet(item, Jenkins::get).checkPermission(Item.CONFIGURE);
 
             AutoCompletionCandidates c = new AutoCompletionCandidates();
 
-            if (value == null || value.length() == 0) {
+            if (value == null || value.isEmpty()) {
                 return c;
             }
 
@@ -132,7 +133,7 @@ public class BuildPreference extends AbstractDescribableImpl<BuildPreference> {
                 currentValue = t.nextToken();
             }
 
-            if (currentValue == null || currentValue.length() == 0) {
+            if (currentValue == null || currentValue.isEmpty()) {
                 return c;
             }
 
@@ -153,10 +154,14 @@ public class BuildPreference extends AbstractDescribableImpl<BuildPreference> {
         }
 
         /**
-         * Verify the input label expression
+         * Verifies the input label expression.
+         * <p>
+         * An error is returned if the value is blank or not a valid label expression,
+         * and a warning if no node matches the expression.
          *
-         * @param value
-         * @return FormValidation
+         * @param value the label expression entered by the user
+         * @param item  the item being configured, or {@code null} if there is no context
+         * @return {@link FormValidation#ok()} if the value is valid, otherwise a warning or an error
          */
         @POST
         public FormValidation doCheckLabelExpression(@QueryParameter String value, @AncestorInPath Item item) {
@@ -168,7 +173,7 @@ public class BuildPreference extends AbstractDescribableImpl<BuildPreference> {
             }
 
             try {
-                Label l = LabelExpression.parseExpression(value);
+                Label l = parseExpression(value);
                 if (l.getNodes().isEmpty()) {
                     return FormValidation.warning(Messages.BuildPreference_labelExpression_empty());
                 }
@@ -178,6 +183,12 @@ public class BuildPreference extends AbstractDescribableImpl<BuildPreference> {
             return FormValidation.ok();
         }
 
+        /**
+         * Verifies the input preference value.
+         *
+         * @param value the value entered by the user
+         * @return {@link FormValidation#ok()} if the value is an integer, otherwise an error
+         */
         @POST
         public FormValidation doCheckPreference(@QueryParameter String value) {
             Jenkins.get().checkPermission(Jenkins.READ);
