@@ -49,7 +49,7 @@ Jenkins then runs at <http://localhost:8080/jenkins/>.
 ## Code style
 
 Formatting is enforced with [Spotless](https://github.com/diffplug/spotless).
-`mvn verify` fails when a file is not formatted. 
+`mvn clean verify` fails when a file is not formatted. 
 
 To fix the formatting, run:
 ```sh
