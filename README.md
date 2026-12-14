@@ -93,4 +93,4 @@ Limitations
 -----------
 
 * A performance problem may occurs for a large number of nodes.
-** I've tested the behavior with only 10 nodes.
+**I've tested the behavior with only 10 nodes.**
