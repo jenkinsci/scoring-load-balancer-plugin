@@ -35,6 +35,7 @@ import hudson.util.FormValidation;
 import java.util.*;
 import jenkins.model.Jenkins;
 import jp.ikedam.jenkins.plugins.scoringloadbalancer.util.ValidationUtil;
+import org.jenkinsci.Symbol;
 import org.kohsuke.stapler.AncestorInPath;
 import org.kohsuke.stapler.DataBoundConstructor;
 import org.kohsuke.stapler.QueryParameter;
@@ -86,6 +87,7 @@ public class BuildPreference extends AbstractDescribableImpl<BuildPreference> {
      * Manages view for {@link BuildPreference}.
      */
     @Extension
+    @Symbol("buildPreference")
     public static class DescriptorImpl extends Descriptor<BuildPreference> {
         /**
          * Returns the name to display.
