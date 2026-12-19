@@ -27,6 +27,7 @@ This plugin provides following features:
     * Prefers nodes marked "Preferred" in configuration of the building project.
     * Prefers nodes with labels marked "Preferred" in configuration of the building project.
     * Prefers nodes marked "Preferred" in configuration of nodes.
+    * Nodes that can't be configured that way, like Swarm agents, can set the node environment variable `SCORING_LOAD_BALANCER_PREFERENCE` instead (e.g. `-env SCORING_LOAD_BALANCER_PREFERENCE=50`).
 * Scoring rules are configured in "Manage Jenkins" > "Configure System"
   * Pick up available scoring rules and put them in preferred order.
     * Each scoring rules provides its configuration.
