@@ -165,9 +165,34 @@ public class ScoringLoadBalancer extends LoadBalancer implements Describable<Sco
             if (lastEvaluation > System.currentTimeMillis() - getSimultaneousBuildsWorkaroundThrottleTime()) {
                 return null;
             }
+        }
+
+        Mapping m = computeMapping(task, worksheet);
+
+        if (isSimultaneousBuildsWorkaroundEnabled() && m != null) {
+            // Only consume the throttle slot when a node was actually found for this task: a task with no
+            // available node right now doesn't need the serialization the workaround provides, and letting
+            // its evaluation consume the slot would otherwise starve every other queued task's turn for as
+            // long as that task remains unschedulable.
             this.lastEvaluation = System.currentTimeMillis();
         }
 
+        return m;
+    }
+
+    /**
+     * Decides nodes to run tasks on, ignoring the simultaneous-builds workaround throttle.
+     * <p>
+     * Scores nodes with the enabled {@link ScoringRule}s and greedily assigns the best-scoring one to each
+     * subtask. Falls back to the preconfigured {@link LoadBalancer} if disabled, or if scoring fails with an
+     * exception.
+     *
+     * @param task the root task.
+     * @param worksheet an object containing information of subtasks to execute and nodes tasks can execute on.
+     *
+     * @return mapping from subtasks to nodes, or {@code null} if no valid mapping could be found.
+     */
+    private Mapping computeMapping(Task task, MappingWorksheet worksheet) {
         Mapping m = worksheet.new Mapping();
 
         // retrieve scoringRuleList not to behave inconsistently when configuration is updated.
