@@ -31,7 +31,7 @@ import hudson.model.JobPropertyDescriptor;
 import java.util.List;
 import net.sf.json.JSONObject;
 import org.kohsuke.stapler.DataBoundConstructor;
-import org.kohsuke.stapler.StaplerRequest;
+import org.kohsuke.stapler.StaplerRequest2;
 
 /**
  * Holds configuration that which nodes are preferred by a project.
@@ -102,10 +102,10 @@ public class BuildPreferenceJobProperty extends JobProperty<AbstractProject<?, ?
          * @param formData
          * @return
          * @throws hudson.model.Descriptor.FormException
-         * @see hudson.model.JobPropertyDescriptor#newInstance(org.kohsuke.stapler.StaplerRequest, net.sf.json.JSONObject)
+         * @see hudson.model.JobPropertyDescriptor#newInstance(org.kohsuke.stapler.StaplerRequest2, net.sf.json.JSONObject)
          */
         @Override
-        public BuildPreferenceJobProperty newInstance(StaplerRequest req, JSONObject formData)
+        public BuildPreferenceJobProperty newInstance(StaplerRequest2 req, JSONObject formData)
                 throws hudson.model.Descriptor.FormException {
             if (formData == null || formData.isNullObject()) {
                 return null;
