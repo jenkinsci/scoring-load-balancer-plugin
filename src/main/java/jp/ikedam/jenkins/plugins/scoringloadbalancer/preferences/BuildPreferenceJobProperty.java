@@ -42,7 +42,7 @@ public class BuildPreferenceJobProperty extends JobProperty<AbstractProject<?, ?
      */
     public static final String PROPERTYNAME = "build_preference_job_property";
 
-    private final List<BuildPreference> buildPreferenceList;
+    private List<BuildPreference> buildPreferenceList;
 
     /**
      * Returns the list of preferences.
@@ -60,7 +60,7 @@ public class BuildPreferenceJobProperty extends JobProperty<AbstractProject<?, ?
      * <p>
      * Initialized with values a user configured.
      *
-     * @param buildPreferenceList list of build preferences
+     * @param buildPreferenceList
      */
     @DataBoundConstructor
     public BuildPreferenceJobProperty(List<BuildPreference> buildPreferenceList) {
@@ -98,11 +98,11 @@ public class BuildPreferenceJobProperty extends JobProperty<AbstractProject<?, ?
          * Create a new instance {@link BuildPreferenceJobProperty}
          * from configurations specified by a user in System Configuration page.
          *
-         * @param req StaplerRequest
-         * @param formData JSONObject
-         * @return BuildPreferenceJobProperty
-         * @throws hudson.model.Descriptor.FormException error
-         * @see hudson.model.JobPropertyDescriptor#newInstance(org.kohsuke.stapler.StaplerRequest, net.sf.json.JSONObject)
+         * @param req
+         * @param formData
+         * @return
+         * @throws hudson.model.Descriptor.FormException
+         * @see hudson.model.JobPropertyDescriptor#newInstance(org.kohsuke.stapler.StaplerRequest2, net.sf.json.JSONObject)
          */
         @Override
         public BuildPreferenceJobProperty newInstance(StaplerRequest2 req, JSONObject formData)

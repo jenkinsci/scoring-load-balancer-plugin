@@ -40,11 +40,7 @@ import org.kohsuke.stapler.QueryParameter;
 import org.kohsuke.stapler.verb.POST;
 
 /**
- * Scores nodes depending on their loads.
- * <p>
- * Each node's score is computed from the number of its busy and idle executors,
- * weighted by {@link #getScoreForBusyExecutor()} and {@link #getScoreForIdleExecutor()},
- * and then multiplied by {@link #getScale()}.
+ * Score nodes depending on their loads.
  */
 public class NodeLoadScoringRule extends ScoringRule {
     // default values are defined in config.jelly.
@@ -53,8 +49,6 @@ public class NodeLoadScoringRule extends ScoringRule {
     private final int scoreForBusyExecutor;
 
     /**
-     * Returns the scale applied to the computed score.
-     *
      * @return the scale
      */
     public int getScale() {
@@ -62,18 +56,14 @@ public class NodeLoadScoringRule extends ScoringRule {
     }
 
     /**
-     * Returns the score given for each idle executor of a node.
-     *
-     * @return the score for an idle executor
+     * @return the scoreForIdleExecutor
      */
     public int getScoreForIdleExecutor() {
         return scoreForIdleExecutor;
     }
 
     /**
-     * Returns the score given for each busy executor of a node.
-     *
-     * @return the score for a busy executor
+     * @return the scoreForBusyExecutor
      */
     public int getScoreForBusyExecutor() {
         return scoreForBusyExecutor;
@@ -84,9 +74,9 @@ public class NodeLoadScoringRule extends ScoringRule {
      * <p>
      * Initialized with values a user configured.
      *
-     * @param scale                the scale applied to the computed score of each node
-     * @param scoreForIdleExecutor the score given for each idle executor
-     * @param scoreForBusyExecutor the score given for each busy executor
+     * @param scale
+     * @param scoreForIdleExecutor
+     * @param scoreForBusyExecutor
      */
     @DataBoundConstructor
     public NodeLoadScoringRule(int scale, int scoreForIdleExecutor, int scoreForBusyExecutor) {
@@ -96,18 +86,15 @@ public class NodeLoadScoringRule extends ScoringRule {
     }
 
     /**
-     * Scores nodes depending on their loads.
-     * <p>
-     * Executors that are about to be assigned in the current mapping are counted
-     * as busy, since the computer's own counters may not be updated yet when
-     * builds are triggered consecutively.
+     * Score nodes depending on their loads.
      *
-     * @param task       the root task to build
-     * @param wc         the current work chunk (a set of subtasks that must run on the same node)
-     * @param m          the current mapping status, which may already contain assigned nodes
-     * @param nodesScore a map from nodes to their scores, updated by this method
-     * @return {@code true} to continue scoring with subsequent {@link ScoringRule}s
-     * @see ScoringRule#updateScores(Task, WorkChunk, Mapping, NodesScore)
+     * @param task
+     * @param wc
+     * @param m
+     *
+     * @return
+     *
+     * @see jp.ikedam.jenkins.plugins.scoringloadbalancer.ScoringRule#updateScores(hudson.model.Queue.Task, hudson.model.queue.MappingWorksheet.WorkChunk, hudson.model.queue.MappingWorksheet.Mapping, jp.ikedam.jenkins.plugins.scoringloadbalancer.ScoringLoadBalancer.NodesScore)
      */
     @Override
     public boolean updateScores(Task task, WorkChunk wc, Mapping m, NodesScore nodesScore) {
@@ -132,7 +119,7 @@ public class NodeLoadScoringRule extends ScoringRule {
     }
 
     /**
-     * Manages views for {@link NodeLoadScoringRule}.
+     * Manages views for {@link NodeLoadScoringRule}
      */
     @Extension
     @Symbol("nodeLoadScoringRule")
@@ -140,7 +127,7 @@ public class NodeLoadScoringRule extends ScoringRule {
         /**
          * Returns the name to display.
          * <p>
-         * Displayed in the System Configuration page, as the name of a scoring rule.
+         * Displayed in System Configuration page, as a name of a scoring rule.
          *
          * @return the name to display
          * @see hudson.model.Descriptor#getDisplayName()
@@ -151,10 +138,10 @@ public class NodeLoadScoringRule extends ScoringRule {
         }
 
         /**
-         * Verifies the input scale.
+         * Verify the input scale.
          *
-         * @param value the value entered by the user
-         * @return {@link FormValidation#ok()} if the value is an integer, otherwise an error
+         * @param value
+         * @return
          */
         @POST
         public FormValidation doCheckScale(@QueryParameter String value) {
@@ -163,10 +150,10 @@ public class NodeLoadScoringRule extends ScoringRule {
         }
 
         /**
-         * Verifies the input scoreForIdleExecutor.
+         * Verify the input scoreForIdleExecutor.
          *
-         * @param value the value entered by the user
-         * @return {@link FormValidation#ok()} if the value is an integer, otherwise an error
+         * @param value
+         * @return
          */
         @POST
         public FormValidation doCheckScoreForIdleExecutor(@QueryParameter String value) {
@@ -175,10 +162,10 @@ public class NodeLoadScoringRule extends ScoringRule {
         }
 
         /**
-         * Verifies the input scoreForBusyExecutor.
+         * Verify the input scoreForBusyExecutor.
          *
-         * @param value the value entered by the user
-         * @return {@link FormValidation#ok()} if the value is an integer, otherwise an error
+         * @param value
+         * @return
          */
         @POST
         public FormValidation doCheckScoreForBusyExecutor(@QueryParameter String value) {

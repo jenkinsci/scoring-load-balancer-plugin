@@ -54,12 +54,7 @@ import org.kohsuke.stapler.QueryParameter;
 import org.kohsuke.stapler.verb.POST;
 
 /**
- * Scores nodes depending on preferences configured in nodes and projects.
- * <p>
- * Two kinds of preferences are considered: the preference set on each node
- * ({@link BuildPreferenceNodeProperty}) and the label-based preferences set on
- * each project ({@link BuildPreferenceJobProperty}). Each is multiplied by its
- * own scale before being added to the node's score.
+ * Scores nodes depending on preferences of nodes and projects.
  */
 public class NodePreferenceScoringRule extends ScoringRule {
     private static final Logger LOGGER = getLogger(NodePreferenceScoringRule.class.getName());
@@ -68,18 +63,14 @@ public class NodePreferenceScoringRule extends ScoringRule {
     private final int projectPreferenceScale;
 
     /**
-     * Returns the scale applied to preferences configured in nodes.
-     *
-     * @return the scale for node preferences
+     * @return the nodesPreferenceScale
      */
     public int getNodesPreferenceScale() {
         return nodesPreferenceScale;
     }
 
     /**
-     * Returns the scale applied to preferences configured in projects.
-     *
-     * @return the scale for project preferences
+     * @return the projectPreferenceScale
      */
     public int getProjectPreferenceScale() {
         return projectPreferenceScale;
@@ -90,8 +81,8 @@ public class NodePreferenceScoringRule extends ScoringRule {
      * <p>
      * Initialized with values a user configured.
      *
-     * @param nodesPreferenceScale   the scale applied to preferences configured in nodes
-     * @param projectPreferenceScale the scale applied to preferences configured in projects
+     * @param nodesPreferenceScale
+     * @param projectPreferenceScale
      */
     @DataBoundConstructor
     public NodePreferenceScoringRule(int nodesPreferenceScale, int projectPreferenceScale) {
@@ -101,15 +92,13 @@ public class NodePreferenceScoringRule extends ScoringRule {
 
     /**
      * Scores nodes depending on preferences of nodes and projects.
-     * <p>
-     * Invalid label expressions configured in a project are logged and skipped.
      *
-     * @param task       the root task to build
-     * @param wc         the current work chunk (a set of subtasks that must run on the same node)
-     * @param m          the current mapping status, which may already contain assigned nodes
-     * @param nodesScore a map from nodes to their scores, updated by this method
-     * @return {@code true} to continue scoring with subsequent {@link ScoringRule}s
-     * @see ScoringRule#updateScores(Task, WorkChunk, Mapping, NodesScore)
+     * @param task
+     * @param wc
+     * @param m
+     * @param nodesScore
+     * @return
+     * @see jp.ikedam.jenkins.plugins.scoringloadbalancer.ScoringRule#updateScores(hudson.model.Queue.Task, hudson.model.queue.MappingWorksheet.WorkChunk, hudson.model.queue.MappingWorksheet.Mapping, jp.ikedam.jenkins.plugins.scoringloadbalancer.ScoringLoadBalancer.NodesScore)
      */
     @Override
     public boolean updateScores(Task task, WorkChunk wc, Mapping m, NodesScore nodesScore) {
@@ -154,15 +143,6 @@ public class NodePreferenceScoringRule extends ScoringRule {
         return true;
     }
 
-    /**
-     * Finds the build preference property that applies to a subtask.
-     * <p>
-     * For a {@link MatrixConfiguration}, the property of its parent project is used.
-     *
-     * @param subtask the subtask to look up
-     * @return the build preference property, or {@code null} if the subtask is not a
-     *         {@link Job} or has no such property
-     */
     private BuildPreferenceJobProperty getBuildPreferenceJobProperty(SubTask subtask) {
         if (!(subtask instanceof Job<?, ?> job)) {
             return null;
@@ -176,7 +156,7 @@ public class NodePreferenceScoringRule extends ScoringRule {
     }
 
     /**
-     * Manages views for {@link NodePreferenceScoringRule}.
+     * Manages views for {@link NodePreferenceScoringRule}
      */
     @Extension
     @Symbol("nodePreferenceScoringRule")
@@ -184,7 +164,7 @@ public class NodePreferenceScoringRule extends ScoringRule {
         /**
          * Returns the name to display.
          * <p>
-         * Displayed in the System Configuration page, as the name of a scoring rule.
+         * Displayed in System Configuration page, as a name of a scoring rule.
          *
          * @return the name to display
          * @see hudson.model.Descriptor#getDisplayName()
@@ -195,10 +175,10 @@ public class NodePreferenceScoringRule extends ScoringRule {
         }
 
         /**
-         * Verifies the input nodesPreferenceScale.
+         * Verify the input nodesPreferenceScale.
          *
-         * @param value the value entered by the user
-         * @return {@link FormValidation#ok()} if the value is an integer, otherwise an error
+         * @param value
+         * @return
          */
         @POST
         public FormValidation doCheckNodesPreferenceScale(@QueryParameter String value) {
@@ -207,10 +187,10 @@ public class NodePreferenceScoringRule extends ScoringRule {
         }
 
         /**
-         * Verifies the input projectPreferenceScale.
+         * Verify the input projectPreferenceScale.
          *
-         * @param value the value entered by the user
-         * @return {@link FormValidation#ok()} if the value is an integer, otherwise an error
+         * @param value
+         * @return
          */
         @POST
         public FormValidation doCheckProjectPreferenceScale(@QueryParameter String value) {
