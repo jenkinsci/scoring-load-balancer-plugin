@@ -28,17 +28,28 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import hudson.model.FreeStyleBuild;
 import hudson.model.FreeStyleProject;
+import hudson.model.Queue.Task;
 import hudson.model.Slave;
+import hudson.model.labels.LabelExpression;
+import hudson.model.queue.MappingWorksheet.Mapping;
+import hudson.model.queue.MappingWorksheet.WorkChunk;
+import hudson.model.queue.QueueTaskFuture;
 import hudson.slaves.DumbSlave;
 import hudson.slaves.RetentionStrategy;
 import java.io.File;
+import java.time.Duration;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
 import jp.ikedam.jenkins.plugins.scoringloadbalancer.ScoringLoadBalancer.DescriptorImpl;
+import jp.ikedam.jenkins.plugins.scoringloadbalancer.ScoringLoadBalancer.NodesScore;
 import jp.ikedam.jenkins.plugins.scoringloadbalancer.testutils.DummySubTask;
 import jp.ikedam.jenkins.plugins.scoringloadbalancer.testutils.TestingScoringRule;
 import jp.ikedam.jenkins.plugins.scoringloadbalancer.testutils.TriggerOtherProjectProperty;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.jvnet.hudson.test.JenkinsRule;
+import org.jvnet.hudson.test.SleepBuilder;
 import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
 
 /**
@@ -121,7 +132,90 @@ class SimultaneousBuildsWorkaroundTest {
         return b2;
     }
 
+    /**
+     * Three builds are queued at the same instant with the simultaneous-builds workaround enabled: A and B
+     * are restricted to node1, while C can run on either node1 or node2. A occupies node1 for a while, so B
+     * has nowhere to run until A finishes - but C has node2 available from the very start.
+     * <p>
+     * Verifies that each build lands on a node satisfying its own restriction, and that C's prompt
+     * availability of node2 isn't held up by B's repeated inability to find a node: an idle, eligible node
+     * must get used promptly, even while a differently-restricted build queued in the same batch keeps
+     * failing to find one of its own.
+     */
+    @Test
+    void testThreeSimultaneousBuilds_withNodeRestrictions() throws Exception {
+        // prepare: a 1s throttle, two single-executor nodes with different restrictions.
+        // Record every build that actually gets a real (non-throttled) scoring turn, in order, so C's
+        // evaluation turn can be checked directly rather than inferred from timing alone.
+        List<String> evaluationOrder = new CopyOnWriteArrayList<>();
+        descriptor.configure(true, true, true, 1000, new EvaluationOrderTracingScoringRule(evaluationOrder));
+        j.jenkins.setNumExecutors(0); // force all builds onto the two labelled slaves below
+
+        Slave slaveNode1 = createOnlineSlave("node1", 1);
+        Slave slaveNode2 = createOnlineSlave("node2", 1);
+
+        FreeStyleProject jobA = j.createFreeStyleProject("job-a");
+        jobA.setAssignedLabel(LabelExpression.parseExpression("node1"));
+        jobA.getBuildersList().add(new SleepBuilder(12_000));
+
+        FreeStyleProject jobB = j.createFreeStyleProject("job-b");
+        jobB.setAssignedLabel(LabelExpression.parseExpression("node1"));
+
+        FreeStyleProject jobC = j.createFreeStyleProject("job-c");
+        jobC.setAssignedLabel(LabelExpression.parseExpression("node1 || node2"));
+
+        assertTimeout(Duration.ofSeconds(BUILD_TIMEOUT * 2), () -> {
+            // act: queue all three jobs at (as close to) the same instant.
+            long t0 = System.currentTimeMillis();
+            QueueTaskFuture<FreeStyleBuild> futureA = jobA.scheduleBuild2(0);
+            QueueTaskFuture<FreeStyleBuild> futureB = jobB.scheduleBuild2(0);
+            QueueTaskFuture<FreeStyleBuild> futureC = jobC.scheduleBuild2(0);
+
+            // assert: job C can run immediately on the fully idle node2, so it should start promptly -
+            // long before job A (occupying node1 for 12s) finishes.
+            futureC.waitForStart();
+            long elapsed = System.currentTimeMillis() - t0;
+
+            long jobBTurnsBeforeC = evaluationOrder.subList(0, evaluationOrder.indexOf("job-c")).stream()
+                    .filter("job-b"::equals)
+                    .count();
+
+            assertTrue(
+                    jobBTurnsBeforeC <= 1,
+                    "Expected job-c to be evaluated within job-b's first failed attempt, but the evaluation"
+                            + " order was: " + evaluationOrder);
+            assertTrue(
+                    elapsed < 8000,
+                    "Job C sat in the queue for " + elapsed + "ms despite node2 being completely idle."
+                            + " Evaluation order was: " + evaluationOrder);
+
+            // wait for completion (not just waitForStart()) before inspecting getBuiltOn(): the builtOn field
+            // is only populated once Run#execute() gets underway, and checking it immediately after
+            // waitForStart() can race ahead of that, transiently reading as "" (which getBuiltOn() treats as
+            // the built-in node) even though the load balancer already picked the right executor.
+            FreeStyleBuild buildC = futureC.get(BUILD_TIMEOUT, TimeUnit.SECONDS);
+            j.assertBuildStatusSuccess(buildC);
+            assertNotEquals(
+                    "",
+                    buildC.getBuiltOn().getNodeName(),
+                    "Job C must not run on the built-in node; it should land on node1 or node2");
+
+            // sanity check: once job A frees node1, job B should land there as expected.
+            FreeStyleBuild buildA = futureA.get(BUILD_TIMEOUT, TimeUnit.SECONDS);
+            j.assertBuildStatusSuccess(buildA);
+            assertEquals(slaveNode1.getNodeName(), buildA.getBuiltOn().getNodeName());
+
+            FreeStyleBuild buildB = futureB.get(BUILD_TIMEOUT, TimeUnit.SECONDS);
+            j.assertBuildStatusSuccess(buildB);
+            assertEquals(slaveNode1.getNodeName(), buildB.getBuiltOn().getNodeName());
+        });
+    }
+
     private DumbSlave createOnlineSlave() throws Exception {
+        return createOnlineSlave("node0", 4);
+    }
+
+    private DumbSlave createOnlineSlave(String label, int numExecutors) throws Exception {
         DumbSlave slave;
         synchronized (j.jenkins) {
             String nodeName = String.format("slave%d", j.jenkins.getNodes().size());
@@ -129,13 +223,32 @@ class SimultaneousBuildsWorkaroundTest {
                     nodeName,
                     new File(j.jenkins.getRootDir(), "agent-work-dirs/" + nodeName).getAbsolutePath(),
                     j.createComputerLauncher(null));
-            slave.setLabelString("node0");
-            slave.setNumExecutors(4);
+            slave.setLabelString(label);
+            slave.setNumExecutors(numExecutors);
             slave.setRetentionStrategy(RetentionStrategy.NOOP);
             j.jenkins.addNode(slave);
         }
 
         j.waitOnline(slave);
         return slave;
+    }
+
+    /**
+     * Records the display name of every task that receives a real (non-throttled) scoring turn, in order.
+     * A plain static class, not an anonymous/inner one, so it carries no reference to the test instance and
+     * can be safely persisted by {@link DescriptorImpl#configure}.
+     */
+    private static class EvaluationOrderTracingScoringRule extends ScoringRule {
+        private final List<String> evaluationOrder;
+
+        EvaluationOrderTracingScoringRule(List<String> evaluationOrder) {
+            this.evaluationOrder = evaluationOrder;
+        }
+
+        @Override
+        public boolean updateScores(Task task, WorkChunk wc, Mapping m, NodesScore nodesScore) {
+            evaluationOrder.add(task.getDisplayName());
+            return true;
+        }
     }
 }
