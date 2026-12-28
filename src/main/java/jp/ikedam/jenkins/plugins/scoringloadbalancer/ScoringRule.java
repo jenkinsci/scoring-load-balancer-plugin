@@ -25,7 +25,7 @@ package jp.ikedam.jenkins.plugins.scoringloadbalancer;
 
 import hudson.DescriptorExtensionList;
 import hudson.ExtensionPoint;
-import hudson.model.AbstractDescribableImpl;
+import hudson.model.Describable;
 import hudson.model.Descriptor;
 import hudson.model.LoadBalancer;
 import hudson.model.Queue.Task;
@@ -37,7 +37,7 @@ import jp.ikedam.jenkins.plugins.scoringloadbalancer.ScoringLoadBalancer.NodesSc
 /**
  * Scores nodes to determine which is proper to have a task build on.
  */
-public abstract class ScoringRule extends AbstractDescribableImpl<ScoringRule> implements ExtensionPoint {
+public abstract class ScoringRule implements Describable<ScoringRule>, ExtensionPoint {
     /**
      * Score the nodes.
      * <p>

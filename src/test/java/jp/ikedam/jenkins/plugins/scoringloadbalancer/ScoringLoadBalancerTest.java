@@ -43,7 +43,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.jvnet.hudson.test.JenkinsRule;
 import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
-import org.kohsuke.stapler.StaplerRequest;
+import org.kohsuke.stapler.StaplerRequest2;
 
 /**
  * Test behavior of {@link ScoringLoadBalancer}
@@ -120,9 +120,9 @@ class ScoringLoadBalancerTest {
     }
 
     @Test
-    public void testDefaultConfig() throws Exception {
+    void testDefaultConfig() throws Exception {
         final JSONObject json = new JSONObject();
-        final StaplerRequest req = mock(StaplerRequest.class);
+        final StaplerRequest2 req = mock(StaplerRequest2.class);
 
         final boolean configurationResult = descriptor.configure(req, json);
 

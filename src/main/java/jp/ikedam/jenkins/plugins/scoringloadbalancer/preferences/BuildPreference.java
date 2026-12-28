@@ -25,8 +25,8 @@
 package jp.ikedam.jenkins.plugins.scoringloadbalancer.preferences;
 
 import hudson.Extension;
-import hudson.model.AbstractDescribableImpl;
 import hudson.model.AutoCompletionCandidates;
+import hudson.model.Describable;
 import hudson.model.Descriptor;
 import hudson.model.Item;
 import hudson.model.Label;
@@ -45,7 +45,7 @@ import org.kohsuke.stapler.verb.POST;
  * <p>
  * Used by {@link BuildPreferenceJobProperty}.
  */
-public class BuildPreference extends AbstractDescribableImpl<BuildPreference> {
+public class BuildPreference implements Describable<BuildPreference> {
     private final String labelExpression;
 
     /**
