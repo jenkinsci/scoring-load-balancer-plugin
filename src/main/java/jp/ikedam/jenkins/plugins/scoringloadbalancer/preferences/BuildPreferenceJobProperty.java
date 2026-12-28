@@ -25,18 +25,19 @@
 package jp.ikedam.jenkins.plugins.scoringloadbalancer.preferences;
 
 import hudson.Extension;
-import hudson.model.AbstractProject;
+import hudson.model.Job;
 import hudson.model.JobProperty;
 import hudson.model.JobPropertyDescriptor;
 import java.util.List;
 import net.sf.json.JSONObject;
+import org.jenkinsci.Symbol;
 import org.kohsuke.stapler.DataBoundConstructor;
 import org.kohsuke.stapler.StaplerRequest;
 
 /**
  * Holds configuration that which nodes are preferred by a project.
  */
-public class BuildPreferenceJobProperty extends JobProperty<AbstractProject<?, ?>> {
+public class BuildPreferenceJobProperty extends JobProperty<Job<?, ?>> {
     /**
      * Property name used for job configuration page.
      */
@@ -71,6 +72,7 @@ public class BuildPreferenceJobProperty extends JobProperty<AbstractProject<?, ?
      * Manages views for {@link BuildPreferenceJobProperty}
      */
     @Extension
+    @Symbol("buildPreferenceJobProperty")
     public static class DescriptorImpl extends JobPropertyDescriptor {
         /**
          * Returns the property name to hold configuration of {@link BuildPreferenceJobProperty}

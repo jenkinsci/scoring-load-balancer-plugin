@@ -25,12 +25,17 @@
 package jp.ikedam.jenkins.plugins.scoringloadbalancer.preferences;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import hudson.model.FreeStyleProject;
+import java.util.List;
 import java.util.Objects;
 import org.htmlunit.html.HtmlCheckBoxInput;
 import org.htmlunit.html.HtmlForm;
 import org.htmlunit.html.HtmlPage;
+import org.jenkinsci.plugins.workflow.job.WorkflowJob;
 import org.junit.jupiter.api.Test;
 import org.jvnet.hudson.test.JenkinsRule;
 import org.jvnet.hudson.test.JenkinsRule.WebClient;
@@ -83,5 +88,30 @@ class BuildPreferenceJobPropertyTest {
 
         p = (FreeStyleProject) j.jenkins.getItem(p.getName());
         assertNull(Objects.requireNonNull(p).getProperty(BuildPreferenceJobProperty.class));
+    }
+
+    @Test
+    void testIsApplicableToWorkflowJob(JenkinsRule j) {
+        BuildPreferenceJobProperty.DescriptorImpl descriptor = (BuildPreferenceJobProperty.DescriptorImpl)
+                j.jenkins.getDescriptorOrDie(BuildPreferenceJobProperty.class);
+        assertTrue(descriptor.isApplicable(WorkflowJob.class));
+    }
+
+    @Test
+    void testPipelineConfigRoundtrip(JenkinsRule j) throws Exception {
+        WorkflowJob job = j.createProject(WorkflowJob.class, "pipeline-config-roundtrip");
+        job.addProperty(new BuildPreferenceJobProperty(
+                List.of(new BuildPreference("agent1", 10), new BuildPreference("agent2", -5))));
+
+        j.configRoundtrip(job);
+
+        BuildPreferenceJobProperty reloaded = job.getProperty(BuildPreferenceJobProperty.class);
+        assertNotNull(reloaded);
+        assertNotNull(reloaded.getBuildPreferenceList());
+        assertEquals(2, reloaded.getBuildPreferenceList().size());
+        assertEquals("agent1", reloaded.getBuildPreferenceList().get(0).getLabelExpression());
+        assertEquals(10, reloaded.getBuildPreferenceList().get(0).getPreference());
+        assertEquals("agent2", reloaded.getBuildPreferenceList().get(1).getLabelExpression());
+        assertEquals(-5, reloaded.getBuildPreferenceList().get(1).getPreference());
     }
 }

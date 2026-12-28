@@ -28,10 +28,7 @@ import static java.util.logging.Logger.*;
 import hudson.Extension;
 import hudson.Util;
 import hudson.matrix.MatrixConfiguration;
-import hudson.model.Descriptor;
-import hudson.model.Job;
-import hudson.model.Label;
-import hudson.model.Node;
+import hudson.model.*;
 import hudson.model.Queue.Task;
 import hudson.model.labels.LabelExpression;
 import hudson.model.queue.MappingWorksheet.Mapping;
@@ -143,12 +140,30 @@ public class NodePreferenceScoringRule extends ScoringRule {
         return true;
     }
 
+    private Job<?, ?> resolveJob(SubTask subtask) {
+        if (subtask instanceof Job<?, ?> job) {
+            return job;
+        }
+        Task ownerTask = subtask.getOwnerTask();
+
+        if (ownerTask instanceof Job<?, ?> job) {
+            return job;
+        }
+        Queue.Executable ownerExecutable = subtask.getOwnerExecutable();
+
+        if (ownerExecutable instanceof Run<?, ?> run) {
+            return run.getParent();
+        }
+        return null;
+    }
+
     private BuildPreferenceJobProperty getBuildPreferenceJobProperty(SubTask subtask) {
-        if (!(subtask instanceof Job<?, ?> job)) {
+        Job<?, ?> job = resolveJob(subtask);
+        if (job == null) {
             return null;
         }
 
-        if (subtask instanceof MatrixConfiguration conf) {
+        if (job instanceof MatrixConfiguration conf) {
             return conf.getParent().getProperty(BuildPreferenceJobProperty.class);
         }
 
