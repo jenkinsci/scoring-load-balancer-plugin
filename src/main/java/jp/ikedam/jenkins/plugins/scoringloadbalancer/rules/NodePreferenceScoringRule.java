@@ -37,6 +37,7 @@ import hudson.model.labels.LabelExpression;
 import hudson.model.queue.MappingWorksheet.Mapping;
 import hudson.model.queue.MappingWorksheet.WorkChunk;
 import hudson.model.queue.SubTask;
+import hudson.slaves.EnvironmentVariablesNodeProperty;
 import hudson.util.FormValidation;
 import java.util.List;
 import java.util.logging.Level;
@@ -58,6 +59,12 @@ import org.kohsuke.stapler.verb.POST;
  */
 public class NodePreferenceScoringRule extends ScoringRule {
     private static final Logger LOGGER = getLogger(NodePreferenceScoringRule.class.getName());
+
+    /**
+     * Node environment variable used as the node preference when a node has no
+     * {@link BuildPreferenceNodeProperty}, e.g. on Swarm agents ({@code -env SCORING_LOAD_BALANCER_PREFERENCE=50}).
+     */
+    static final String PREFERENCE_ENV_VAR = "SCORING_LOAD_BALANCER_PREFERENCE";
 
     private final int nodesPreferenceScale;
     private final int projectPreferenceScale;
@@ -106,11 +113,15 @@ public class NodePreferenceScoringRule extends ScoringRule {
         for (Node node : nodesScore.getNodes()) {
             List<BuildPreferenceNodeProperty> prefList =
                     Util.filter(node.getNodeProperties(), BuildPreferenceNodeProperty.class);
-            if (prefList.isEmpty()) {
+            if (!prefList.isEmpty()) {
+                BuildPreferenceNodeProperty pref = prefList.get(0);
+                nodesScore.addScore(node, pref.getPreference() * getNodesPreferenceScale());
                 continue;
             }
-            BuildPreferenceNodeProperty pref = prefList.get(0);
-            nodesScore.addScore(node, pref.getPreference() * getNodesPreferenceScale());
+            Integer envPreference = getPreferenceFromEnvironment(node);
+            if (envPreference != null) {
+                nodesScore.addScore(node, envPreference * getNodesPreferenceScale());
+            }
         }
 
         // scores by preference configured in projects.
@@ -141,6 +152,34 @@ public class NodePreferenceScoringRule extends ScoringRule {
         }
 
         return true;
+    }
+
+    /**
+     * Reads the preference from the node's own environment variables. The global environment
+     * variables are not used, so they don't give every node the same preference.
+     *
+     * @return the preference, or {@code null} if it is not set or not an integer
+     */
+    private static Integer getPreferenceFromEnvironment(Node node) {
+        EnvironmentVariablesNodeProperty envProperty =
+                node.getNodeProperties().get(EnvironmentVariablesNodeProperty.class);
+        if (envProperty == null) {
+            return null;
+        }
+        String value = Util.fixEmptyAndTrim(envProperty.getEnvVars().get(PREFERENCE_ENV_VAR));
+        if (value == null) {
+            return null;
+        }
+        try {
+            return Integer.parseInt(value);
+        } catch (NumberFormatException e) {
+            LOGGER.log(
+                    Level.WARNING,
+                    String.format(
+                            "Skipped an invalid %s value: %s (configured in %s)",
+                            PREFERENCE_ENV_VAR, value, node.getDisplayName()));
+            return null;
+        }
     }
 
     private BuildPreferenceJobProperty getBuildPreferenceJobProperty(SubTask subtask) {
