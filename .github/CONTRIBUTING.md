@@ -22,7 +22,7 @@ fails with a clear message if yours are too old.
 Build the plugin and run all tests and static checks:
 
 ```sh
-mvn verify
+mvn clean verify
 ```
 
 Run a single test class while working on a change:
@@ -31,7 +31,12 @@ Run a single test class while working on a change:
 mvn test -Dtest=ScoringLoadBalancerTest
 ```
 
-The built plugin is written to `target/scoring-load-balancer.hpi`.
+Run a single test method:
+```shell
+mvn test -Dtest=ScoringLoadBalancerTest#methodName
+```
+
+The built plugin is written to `../target/scoring-load-balancer.hpi`.
 You can install it from "Manage Jenkins" > "Plugins" > "Advanced settings",
 or start a local Jenkins with the plugin already installed:
 
@@ -44,10 +49,15 @@ Jenkins then runs at <http://localhost:8080/jenkins/>.
 ## Code style
 
 Formatting is enforced with [Spotless](https://github.com/diffplug/spotless).
-`mvn verify` fails when a file is not formatted. To fix the formatting, run:
+`mvn clean verify` fails when a file is not formatted. 
 
+To fix the formatting, run:
 ```sh
 mvn spotless:apply
+```
+To check the formatting, run: 
+```sh
+mvn spotless:check
 ```
 
 ## Pull requests

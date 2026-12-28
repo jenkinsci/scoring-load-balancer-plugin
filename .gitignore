@@ -1,6 +1,7 @@
 *.class
 
 # Package Files #
+scoring-load-balancer.iml
 *.jar
 *.war
 *.ear
